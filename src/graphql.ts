@@ -47,7 +47,7 @@ export function graphql<ResponseData = GraphQlQueryResponseData>(
   }
 
   const parsedOptions =
-    typeof query === "string" ? Object.assign({ query }, options) : query;
+    typeof query === "string" ? { query, ...options } : query;
 
   const requestOptions = Object.keys(
     parsedOptions,
@@ -61,7 +61,12 @@ export function graphql<ResponseData = GraphQlQueryResponseData>(
       result.variables = {};
     }
 
-    result.variables[key] = parsedOptions[key];
+    Object.defineProperty(result.variables, key, {
+      value: parsedOptions[key],
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
     return result;
   }, {} as GraphQlEndpointOptions);
 
@@ -73,6 +78,13 @@ export function graphql<ResponseData = GraphQlQueryResponseData>(
   }
 
   return request(requestOptions).then((response) => {
+    const signal =
+      requestOptions.request?.signal ??
+      request.endpoint.DEFAULTS.request?.signal;
+    if (signal?.aborted) {
+      throw signal.reason;
+    }
+
     if (response.data.errors) {
       const headers: ResponseHeaders = {};
       for (const key of Object.keys(response.headers)) {
