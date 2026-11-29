@@ -351,8 +351,6 @@ describe("graphql()", () => {
 
     const mockErrors = {
       errors: [{ message: "An operation name is required" }],
-      data: undefined,
-      status: 400,
     };
 
     const query = /* GraphQL */ `
@@ -381,10 +379,11 @@ describe("graphql()", () => {
       }
       `.trim();
 
-    it("Sends both queries to the server (which will respond with bad request)", () => {
+    it("Sends both queries to the server (which will respond with bad request)", async () => {
       const fetch = fetchMock.createInstance();
+      const mockResponse = { status: 400, body: mockErrors };
 
-      fetch.post("https://api.github.com/graphql", mockErrors, {
+      fetch.post("https://api.github.com/graphql", mockResponse, {
         method: "POST",
         headers: {
           accept: "application/vnd.github.v3+json",
@@ -407,7 +406,7 @@ describe("graphql()", () => {
         },
       });
 
-      return new Promise<void>((res, rej) =>
+      await expect(
         graphql(query, {
           headers: {
             authorization: `token secret123`,
@@ -416,17 +415,12 @@ describe("graphql()", () => {
             fetch: fetch.fetchHandler,
           },
           last: 3,
-        })
-          .then(() => {
-            rej("Should have thrown an error");
-          })
-          .catch((result) => {
-            expect(JSON.stringify(result.response)).toStrictEqual(
-              JSON.stringify(mockErrors),
-            );
-            res();
-          }),
-      );
+        }),
+      ).rejects.toMatchObject({
+        name: "HttpError",
+        status: 400,
+        response: { status: 400, data: mockErrors },
+      });
     });
 
     it('Allows the user to specify the operation name in the "operationName" option', () => {
